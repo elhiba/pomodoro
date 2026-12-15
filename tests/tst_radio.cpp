@@ -409,6 +409,20 @@ class TestRadio : public QObject
 			QVERIFY(error.contains(QStringLiteral("licence")));
 		}
 
+		void	artworkComesFromTheAlbum()
+		{
+			RadioLibrary::Entry	entry;
+
+			entry.source = QStringLiteral("freelofi");
+			entry.sourcePage = QStringLiteral("https://freelofi.com/albums/city-nights-3/");
+
+			QCOMPARE(RadioSources::artworkKey(entry), QStringLiteral("freelofi-city-nights-3"));
+			QCOMPARE(RadioSources::artworkUrl(entry), QStringLiteral("https://freelofi.com/assets/og/city-nights-3.jpg"));
+
+			entry.source = QStringLiteral("elsewhere");
+			QVERIFY(RadioSources::artworkUrl(entry).isEmpty());
+		}
+
 		void	licencesAreChecked()
 		{
 			QVERIFY(RadioSources::licenceAllowed(QStringLiteral("CC0 1.0")));
@@ -491,10 +505,10 @@ class TestRadio : public QObject
 			// Ninety seconds of a chord over soft noise, its re-encode, something else
 			// entirely, a short sketch, and garbage with an .mp3 name.
 			QVERIFY(ffmpeg({ "-f", "lavfi", "-i", "sine=f=220:d=90", "-f", "lavfi", "-i", "sine=f=330:d=90",
-				"-f", "lavfi", "-i", "anoisesrc=d=90:a=0.03:c=pink", "-filter_complex",
+				"-f", "lavfi", "-i", "anoisesrc=d=90:a=0.03:c=pink:seed=11", "-filter_complex",
 				"amix=inputs=3,volume=6dB,tremolo=f=0.5:d=0.6", "-ac", "2", "-b:a", "192k", music }));
 			QVERIFY(ffmpeg({ "-i", music, "-c:a", "libvorbis", "-q:a", "2", reencoded }));
-			QVERIFY(ffmpeg({ "-f", "lavfi", "-i", "anoisesrc=d=90:a=0.2:c=brown", "-f", "lavfi", "-i",
+			QVERIFY(ffmpeg({ "-f", "lavfi", "-i", "anoisesrc=d=90:a=0.2:c=brown:seed=29", "-f", "lavfi", "-i",
 				"sine=f=523:d=90", "-filter_complex", "amix=inputs=2,tremolo=f=3:d=0.9", "-ac", "2", other }));
 			QVERIFY(ffmpeg({ "-f", "lavfi", "-i", "sine=f=440:d=20", "-ac", "2", shortFile }));
 

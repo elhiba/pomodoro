@@ -10,6 +10,8 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkInformation>
+#include <QNetworkReply>
+#include <QSaveFile>
 #include <QStandardPaths>
 #include <QTime>
 
@@ -413,7 +415,12 @@ void	FocusRadio::prepareNext()
 	_nextId = chooseNext(&_nextReason);
 
 	if (_nextId != 0)
+	{
 		makeReady(_nextId, false);
+
+		// The next album's artwork too, so it is there the moment the track starts.
+		fetchArtwork(_nextId);
+	}
 
 	topUpBuffer();
 }
@@ -716,6 +723,13 @@ void	FocusRadio::startTrack(qint64 trackId, int fadeMs, qint64 startAtMs)
 	_pickReason = _nextReason;
 	_nextReason.clear();
 	_nextId = 0;
+
+	_artUrl.clear();
+
+	if (QString file = artworkFile(entry); !file.isEmpty() && QFileInfo::exists(file))
+		_artUrl = QUrl::fromLocalFile(file).toString();
+	else
+		fetchArtwork(trackId);
 
 	_tick.start();
 	setState(Playing);
@@ -1199,6 +1213,74 @@ QString	FocusRadio::pickReason() const
 	return _pickReason;
 }
 
+QString	FocusRadio::artUrl() const
+{
+	return active().trackId ? _artUrl : QString();
+}
+
+QString	FocusRadio::artworkFile(const RadioLibrary::Entry &entry) const
+{
+	QString	key = RadioSources::artworkKey(entry);
+
+	return key.isEmpty() ? QString() : _cacheFolder + QStringLiteral("/art/") + key + QStringLiteral(".jpg");
+}
+
+void	FocusRadio::fetchArtwork(qint64 trackId)
+{
+	RadioLibrary::Entry	entry = _library.entry(trackId);
+	QString				file = artworkFile(entry);
+	QString				url = RadioSources::artworkUrl(entry);
+
+	if (file.isEmpty() || url.isEmpty() || QFileInfo::exists(file) || _artFetching.contains(file) || !online())
+		return;
+
+	_artFetching.insert(file);
+
+	QNetworkRequest	request{ QUrl(url) };
+
+	request.setTransferTimeout(20000);
+	request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Pomodoro-FocusRadio/1.0"));
+
+	QNetworkReply	*reply = _network.get(request);
+
+	connect(reply, &QNetworkReply::finished, this, [this, reply, file]()
+	{
+		reply->deleteLater();
+		_artFetching.remove(file);
+
+		QByteArray	data = reply->readAll();
+
+		// A picture, and of a sane size: an error page or a runaway download is not kept.
+		if (reply->error() != QNetworkReply::NoError
+			|| !reply->header(QNetworkRequest::ContentTypeHeader).toString().startsWith(QLatin1String("image/"))
+			|| data.size() > 2 * 1024 * 1024)
+		{
+			return;
+		}
+
+		QDir().mkpath(QFileInfo(file).absolutePath());
+
+		QSaveFile	out(file);
+
+		if (!out.open(QIODevice::WriteOnly))
+			return;
+
+		out.write(data);
+
+		if (!out.commit())
+			return;
+
+		// Still the album playing: show it now.
+		if (active().trackId != 0 && artworkFile(_library.entry(active().trackId)) == file)
+		{
+			_artUrl = QUrl::fromLocalFile(file).toString();
+			emit trackChanged();
+		}
+
+		refreshStats();
+	});
+}
+
 QString	FocusRadio::mood() const
 {
 	return _mood;
@@ -1394,8 +1476,11 @@ void	FocusRadio::refreshStats()
 	{
 		RadioLibrary::Entry	entry = byId.value(play.trackId);
 
+		QString	art = artworkFile(entry);
+
 		_history.append(QVariantMap {
 			{ QStringLiteral("trackId"), play.trackId },
+			{ QStringLiteral("art"), !art.isEmpty() && QFileInfo::exists(art) ? QUrl::fromLocalFile(art).toString() : QString() },
 			{ QStringLiteral("title"), entry.title },
 			{ QStringLiteral("artist"), entry.artist },
 			{ QStringLiteral("album"), entry.album },

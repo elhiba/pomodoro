@@ -40,6 +40,13 @@ class RadioSources
 		// CC BY 4.0 is refused, rather than ingested on the strength of what it said once.
 		static QVector<RadioLibrary::Entry>	parseFreeLofi(const QByteArray &playlist, QString *error);
 
+		// The album's artwork for a track, or empty when its source publishes none.
+		// freelofi.com has one wide JPEG per album (1200x675), at a fixed address.
+		static QString	artworkUrl(const RadioLibrary::Entry &entry);
+
+		// A file name for a track's artwork in the cache: one per album, shared by its tracks.
+		static QString	artworkKey(const RadioLibrary::Entry &entry);
+
 		// "city-nights-3" -> "City Nights 3".
 		static QString	titleFromSlug(const QString &slug);
 

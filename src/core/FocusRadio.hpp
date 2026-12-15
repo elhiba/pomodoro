@@ -52,6 +52,10 @@ class FocusRadio : public QObject
 	Q_PROPERTY(int liked READ liked NOTIFY trackChanged)
 	Q_PROPERTY(QString pickReason READ pickReason NOTIFY trackChanged)
 
+	// The album's artwork, as a local file URL once it is in the cache; empty until then
+	// and for sources that publish none.
+	Q_PROPERTY(QString artUrl READ artUrl NOTIFY trackChanged)
+
 	// The mood picked by the listener: auto, deep, programming, studying, creative or
 	// night. Auto follows the time of day. Breaks use their own profiles regardless.
 	Q_PROPERTY(QString mood READ mood WRITE setMood NOTIFY moodChanged)
@@ -102,6 +106,7 @@ class FocusRadio : public QObject
 		QString	sourcePage() const;
 		int		liked() const;
 		QString	pickReason() const;
+		QString	artUrl() const;
 
 		QString	mood() const;
 		void	setMood(const QString &mood);
@@ -202,6 +207,10 @@ class FocusRadio : public QObject
 		State	_state = Idle;
 		QString	_status;
 		QString	_pickReason;
+		QString	_artUrl;
+
+		// Artwork downloads under way, by cache file, so two tracks of one album ask once.
+		QSet<QString>	_artFetching;
 
 		// The track chosen to follow, and the one wanted next to start (a skip, a
 		// replay or the first track), which plays as soon as it is ready.
@@ -275,6 +284,8 @@ class FocusRadio : public QObject
 		void	refreshStats();
 		void	advance(int fadeMs, const QString &outcome);
 		void	saveResume();
+		void	fetchArtwork(qint64 trackId);
+		QString	artworkFile(const RadioLibrary::Entry &entry) const;
 		void	trimCache();
 		void	forget(qint64 trackId);
 

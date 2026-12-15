@@ -615,6 +615,83 @@ Item
 						}
 					}
 
+					// The album's artwork, wide, with the album and artist over its lower edge.
+					Rectangle
+					{
+						id: artBanner
+
+						width: parent.width
+						height: Math.round(width * 0.36)
+						radius: 12
+						clip: true
+						color: Qt.rgba(0, 0, 0, 0.18)
+						visible: focusView.playingHere && bannerImage.status === Image.Ready
+
+						Image
+						{
+							id: bannerImage
+
+							anchors.fill: parent
+
+							source: focusView.radio.artUrl
+							fillMode: Image.PreserveAspectCrop
+							asynchronous: true
+							smooth: true
+							sourceSize.width: 900
+
+							opacity: status === Image.Ready ? 1 : 0
+
+							Behavior on opacity
+							{
+								NumberAnimation { duration: 400 }
+							}
+						}
+
+						// A shade under the text so it reads on light and dark art alike.
+						Rectangle
+						{
+							anchors.left: parent.left
+							anchors.right: parent.right
+							anchors.bottom: parent.bottom
+							height: parent.height * 0.55
+
+							gradient: Gradient
+							{
+								GradientStop { position: 0.0; color: "transparent" }
+								GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.6) }
+							}
+						}
+
+						Column
+						{
+							anchors.left: parent.left
+							anchors.right: parent.right
+							anchors.bottom: parent.bottom
+							anchors.margins: 12
+
+							Text
+							{
+								width: parent.width
+								text: focusView.radio.album
+								textFormat: Text.PlainText
+								color: "white"
+								font.pixelSize: 15
+								font.bold: true
+								elide: Text.ElideRight
+							}
+
+							Text
+							{
+								width: parent.width
+								text: focusView.radio.artist
+								textFormat: Text.PlainText
+								color: Qt.rgba(1, 1, 1, 0.8)
+								font.pixelSize: 11
+								elide: Text.ElideRight
+							}
+						}
+					}
+
 					// Why this track, and the three things to say about it.
 					Item
 					{
@@ -933,9 +1010,33 @@ Item
 							radius: 8
 							color: historyHover.hovered ? Qt.rgba(1, 1, 1, 0.1) : "transparent"
 
+							Rectangle
+							{
+								id: historyArt
+
+								anchors.left: parent.left
+								anchors.leftMargin: 6
+								anchors.verticalCenter: parent.verticalCenter
+
+								width: 30
+								height: 30
+								radius: 6
+								clip: true
+								color: Qt.rgba(1, 1, 1, 0.08)
+
+								Image
+								{
+									anchors.fill: parent
+									source: historyRow.modelData.art
+									fillMode: Image.PreserveAspectCrop
+									asynchronous: true
+									sourceSize.width: 120
+								}
+							}
+
 							Column
 							{
-								anchors.left: parent.left
+								anchors.left: historyArt.right
 								anchors.leftMargin: 8
 								anchors.right: whenText.left
 								anchors.rightMargin: 8

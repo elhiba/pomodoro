@@ -192,6 +192,8 @@ QString	MusicPlayer::artUrl() const
 	{
 		case Spotify:
 			return _spotify->artUrl();
+		case Focus:
+			return _radio->artUrl();
 		case YouTube:
 			return _youtubeThumbnail;
 		case Stream:

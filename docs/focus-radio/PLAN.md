@@ -175,6 +175,14 @@ Same glass panels, fonts and colours.
 | Settings | `AppSettings.radioMood / radioCrossfade / radioCacheMb / radioScope` | |
 | UI | `MusicPanel.qml` Focus view, `SourceTabs.qml` 4th tab | Why this track, like / not for me / never again, the licence credit, mood chips, stats tiles, library scope, crossfade, history with replay, credits. |
 
+Added after checkpoint 1: **album artwork**. freelofi.com publishes one wide JPEG per album
+(`/assets/og/<album>.jpg`, 1200×675, about 90 KB). It is fetched once per album into
+`~/.cache/elhiba/pomodoro/radio/art/`, the next album's art ahead of time. It is shown as the
+now-playing cover, as a banner in the Focus view, as history thumbnails and in the desktop's
+media controls. The square covers beside it are WebP, which would need the qtimageformats
+module the app does not ship. The art is Purrple Cat's, whose itch.io page puts all their
+songs and drawings under CC BY 4.0.
+
 Deviations:
 
 - **The player never rejects a file.** A playback error sets the track aside for an hour.

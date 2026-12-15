@@ -22,6 +22,30 @@ QVector<RadioSources::Source>	RadioSources::all()
 	};
 }
 
+QString	RadioSources::artworkKey(const RadioLibrary::Entry &entry)
+{
+	static const QRegularExpression	album(QStringLiteral("/albums/([a-z0-9-]+)/?$"));
+
+	if (entry.source != QLatin1String(FreeLofiKey))
+		return QString();
+
+	auto	match = album.match(entry.sourcePage);
+
+	return match.hasMatch() ? entry.source + QLatin1Char('-') + match.captured(1) : QString();
+}
+
+QString	RadioSources::artworkUrl(const RadioLibrary::Entry &entry)
+{
+	QString	key = artworkKey(entry);
+
+	if (key.isEmpty())
+		return QString();
+
+	// Not the square covers beside it: those are WebP, which needs a Qt image plugin the
+	// app does not ship. The wide JPEG is cropped square where a square is wanted.
+	return QStringLiteral("https://freelofi.com/assets/og/%1.jpg").arg(key.section(QLatin1Char('-'), 1, -1));
+}
+
 QString	RadioSources::titleFromSlug(const QString &slug)
 {
 	QStringList	words = slug.split(QLatin1Char('-'), Qt::SkipEmptyParts);
