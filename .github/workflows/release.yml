@@ -91,6 +91,12 @@ jobs:
           # hicolor wants a standard size; the 500x500 source is scaled down for it.
           convert assets/icons/pomodoroLogoTransport.png -resize 256x256 pomodoro.png
 
+          # Focus Radio's library is SQLite, and that is the only database driver the app
+          # loads. The Qt plugin deploys every driver it finds, and some (Mimer, ODBC,
+          # MySQL, PostgreSQL...) depend on client libraries the runner does not have, which
+          # fails the whole build. Only SQLite is left for it to find.
+          find "$QT_ROOT_DIR/plugins/sqldrivers" -name 'libqsql*.so' ! -name 'libqsqlite.so' -delete
+
           ./linuxdeploy --appdir AppDir \
             --desktop-file packaging/pomodoro.desktop \
             --icon-file pomodoro.png \
@@ -256,7 +262,8 @@ jobs:
 
   macos:
     name: macOS dmg
-    runs-on: macos-14
+    # macos-14 is no longer offered; the job failed before it started.
+    runs-on: macos-15
 
     steps:
       - uses: actions/checkout@v4
