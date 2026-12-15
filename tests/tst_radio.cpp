@@ -7,7 +7,6 @@
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
-#include <QTimer>
 #include <QtEndian>
 #include <QTest>
 
@@ -85,12 +84,13 @@ namespace
 
 					if (dropFirst && requests == 1)
 					{
-						// Half the body, then the connection dies -- after a pause, so the
-						// half has really arrived first. Cut off at once, a fast machine
-						// could drop it unread and the retry would have nothing to resume.
+						// Half the body, then the connection closes. Closed rather than reset:
+						// a reset makes the kernel throw away whatever the client had not read
+						// yet, so on a busy machine the half never arrived and there was nothing
+						// to resume. A close short of Content-Length is the same dropped
+						// download to the client, and the half always gets there.
 						socket->write(part.left(part.size() / 2));
-						socket->flush();
-						QTimer::singleShot(300, socket, [socket]() { socket->abort(); });
+						socket->disconnectFromHost();
 						return;
 					}
 
