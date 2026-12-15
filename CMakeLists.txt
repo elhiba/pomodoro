@@ -71,6 +71,7 @@ find_package(Qt6 6.5 REQUIRED COMPONENTS
 	QuickControls2
 	Multimedia
 	Network
+	Sql
 	Svg
 	DBus
 	Widgets
@@ -130,6 +131,19 @@ qt_add_executable(pomodoro
 
 	src/core/SpotifyClient.hpp
 	src/core/SpotifyClient.cpp
+
+	src/core/FocusRadio.hpp
+	src/core/FocusRadio.cpp
+	src/core/RadioSelector.hpp
+	src/core/RadioSelector.cpp
+	src/core/RadioLibrary.hpp
+	src/core/RadioLibrary.cpp
+	src/core/RadioSources.hpp
+	src/core/RadioSources.cpp
+	src/core/RadioAnalyzer.hpp
+	src/core/RadioAnalyzer.cpp
+	src/core/RadioDownloads.hpp
+	src/core/RadioDownloads.cpp
 )
 
 # The OS media-control bridge is the one part of the app with a different body per
@@ -285,11 +299,16 @@ qt_add_qml_module(pomodoro
 		assets/icons/volume.svg
 		assets/icons/volumeOff.svg
 		assets/icons/tasks.svg
+		assets/icons/focusRadio.svg
+		assets/icons/thumbDown.svg
+		assets/icons/eyeOff.svg
 		assets/icons/pomodoroLogo.png
 		assets/icons/pomodoroLogoTransport.png
 
 		assets/sounds/alarmWood.wav
 		assets/sounds/button.wav
+
+		assets/radio/starter.json
 )
 
 target_link_libraries(pomodoro PRIVATE
@@ -300,6 +319,7 @@ target_link_libraries(pomodoro PRIVATE
 	Qt6::QuickControls2
 	Qt6::Multimedia
 	Qt6::Network
+	Qt6::Sql
 	Qt6::Svg
 	Qt6::DBus
 	Qt6::Widgets

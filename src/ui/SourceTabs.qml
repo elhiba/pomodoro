@@ -3,7 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 
-// The three music sources as icons -- the station list, YouTube and Spotify -- with the
+// The music sources as icons -- Focus Radio, the station list, YouTube and Spotify -- with the
 // current one ringed. A link of one's own is added to the station list with its "+"
 // tile rather than being a source of its own. Only reports the pick; the owner writes it.
 Row
@@ -23,6 +23,7 @@ Row
 	Repeater
 	{
 		model: [
+			{ key: "focus", icon: "assets/icons/focusRadio.svg", label: "Focus radio" },
 			{ key: "radio", icon: "assets/icons/radio.svg", label: "Lo-fi radio" },
 			{ key: "youtube", icon: "assets/icons/youtube.svg", label: "YouTube" },
 			{ key: "spotify", icon: "assets/icons/spotify.svg", label: "Spotify" }

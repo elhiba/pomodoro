@@ -28,6 +28,7 @@ MusicPlayer::MusicPlayer(QObject *parent)
 	{
 		_ducked = false;
 		_output->setVolume(_volume);
+		_radio->setDucked(false);
 
 		if (_kind == Spotify)
 			_spotify->setPlayerVolume(_volume);
@@ -85,6 +86,13 @@ MusicPlayer::MusicPlayer(QObject *parent)
 	connect(_spotify, &SpotifyClient::nowPlayingChanged, this, &MusicPlayer::updateNowPlaying);
 	connect(_spotify, &SpotifyClient::nowPlayingChanged, this, &MusicPlayer::positionChanged);
 
+	_radio = new FocusRadio(this);
+
+	connect(_radio, &FocusRadio::stateChanged, this, &MusicPlayer::onRadioStateChanged);
+	connect(_radio, &FocusRadio::trackChanged, this, &MusicPlayer::updateNowPlaying);
+	connect(_radio, &FocusRadio::trackChanged, this, &MusicPlayer::positionChanged);
+	connect(_radio, &FocusRadio::positionChanged, this, &MusicPlayer::positionChanged);
+
 	// Signed out while Spotify was on: nothing can play or resume any more, so the player
 	// goes back to idle instead of showing a song it can no longer reach.
 	connect(_spotify, &SpotifyClient::stateChanged, this, [this]()
@@ -114,6 +122,9 @@ QString	MusicPlayer::statusText() const
 	switch (_status)
 	{
 		case Connecting:
+			if (_kind == Focus && !_errorText.isEmpty())
+				return _errorText;
+
 			return QStringLiteral("Connecting…");
 		case Playing:
 			return QStringLiteral("Playing");
@@ -165,6 +176,11 @@ SpotifyClient	*MusicPlayer::spotify() const
 	return _spotify;
 }
 
+FocusRadio	*MusicPlayer::radio() const
+{
+	return _radio;
+}
+
 MusicPlayer::SourceKind	MusicPlayer::sourceKind() const
 {
 	return _kind;
@@ -186,7 +202,7 @@ QString	MusicPlayer::artUrl() const
 
 bool	MusicPlayer::canSkip() const
 {
-	if (_kind == Spotify)
+	if (_kind == Spotify || _kind == Focus)
 		return true;
 
 	return _kind == YouTube && _queue.size() > 1;
@@ -246,7 +262,12 @@ void	MusicPlayer::playSpotifyResult(int index)
 
 void	MusicPlayer::next()
 {
-	if (_kind == Spotify)
+	if (_kind == Focus)
+	{
+		_wantsPlayback = true;
+		_radio->next();
+	}
+	else if (_kind == Spotify)
 		_spotify->next();
 	else if (_kind == YouTube && _queue.size() > 1)
 		moveQueue(1);
@@ -254,7 +275,12 @@ void	MusicPlayer::next()
 
 void	MusicPlayer::previous()
 {
-	if (_kind == Spotify)
+	if (_kind == Focus)
+	{
+		_wantsPlayback = true;
+		_radio->previous();
+	}
+	else if (_kind == Spotify)
 		_spotify->previous();
 	else if (_kind == YouTube && _queue.size() > 1)
 		moveQueue(-1);
@@ -287,6 +313,9 @@ QString	MusicPlayer::stationName() const
 	if (_kind == Spotify)
 		return _spotify->artist();
 
+	if (_kind == Focus)
+		return _radio->artist();
+
 	if (!_metadata.stationName().isEmpty())
 		return _metadata.stationName();
 
@@ -299,6 +328,8 @@ QString	MusicPlayer::genre() const
 	{
 		case Spotify:
 			return QStringLiteral("Spotify");
+		case Focus:
+			return QStringLiteral("Focus radio");
 		case YouTube:
 			return _youtubeLive ? QStringLiteral("YouTube live") : QStringLiteral("YouTube");
 		case Stream:
@@ -311,6 +342,9 @@ QString	MusicPlayer::title() const
 {
 	if (_kind == Spotify)
 		return _spotify->track();
+
+	if (_kind == Focus)
+		return _radio->title();
 
 	QString	title = _metadata.title().isEmpty() ? _backendTitle : _metadata.title();
 	QString	station = stationName();
@@ -359,6 +393,8 @@ void	MusicPlayer::setSource(const QString &source)
 
 	if (_source.startsWith(QLatin1String("spotify:")))
 		_kind = Spotify;
+	else if (_source == QLatin1String("focus:"))
+		_kind = Focus;
 	else if (YtDlp::handles(QUrl(_source)))
 	{
 		_kind = YouTube;
@@ -397,6 +433,8 @@ void	MusicPlayer::setVolume(qreal volume)
 	if (_kind == Spotify)
 		_spotify->setPlayerVolume(_ducked ? _volume * DuckLevel : _volume);
 
+	_radio->setVolume(_volume);
+
 	emit volumeChanged();
 }
 
@@ -406,6 +444,8 @@ QString	MusicPlayer::playingFrom() const
 	{
 		case Spotify:
 			return _spotify->contextName();
+		case Focus:
+			return _radio->album();
 		case YouTube:
 			return _queue.isEmpty() ? QString() : _queueFrom;
 		default:
@@ -421,6 +461,8 @@ qint64	MusicPlayer::position() const
 			return _player->position();
 		case Spotify:
 			return _spotify->positionMs();
+		case Focus:
+			return _radio->positionMs();
 		default:
 			return 0;
 	}
@@ -434,6 +476,8 @@ qint64	MusicPlayer::duration() const
 			return _youtubeLive ? 0 : _player->duration();
 		case Spotify:
 			return _spotify->durationMs();
+		case Focus:
+			return _radio->durationMs();
 		default:
 			return 0;
 	}
@@ -444,7 +488,7 @@ bool	MusicPlayer::seekable() const
 	if (duration() <= 0 || _status == Idle || _status == Failed)
 		return false;
 
-	return _kind == Spotify || (_kind == YouTube && _player->isSeekable());
+	return _kind == Spotify || _kind == Focus || (_kind == YouTube && _player->isSeekable());
 }
 
 void	MusicPlayer::seek(qint64 milliseconds)
@@ -456,6 +500,8 @@ void	MusicPlayer::seek(qint64 milliseconds)
 
 	if (_kind == Spotify)
 		_spotify->seek(milliseconds);
+	else if (_kind == Focus)
+		_radio->seek(milliseconds);
 	else
 		_player->setPosition(milliseconds);
 
@@ -473,6 +519,7 @@ void	MusicPlayer::duck(int milliseconds)
 
 	_ducked = true;
 	_output->setVolume(_volume * DuckLevel);
+	_radio->setDucked(true);
 
 	if (_kind == Spotify)
 		_spotify->setPlayerVolume(_volume * DuckLevel);
@@ -485,6 +532,16 @@ void	MusicPlayer::play()
 	if (_source.isEmpty())
 	{
 		setStatus(Failed, QStringLiteral("No stream URL set"));
+		return;
+	}
+
+	// Focus Radio plays itself, from its own cache, and reports back through its state.
+	if (_kind == Focus)
+	{
+		_wantsPlayback = true;
+		_radio->setVolume(_volume);
+		_radio->play();
+		onRadioStateChanged();
 		return;
 	}
 
@@ -539,6 +596,13 @@ void	MusicPlayer::pause()
 
 	_wantsPlayback = false;
 
+	if (_kind == Focus)
+	{
+		_radio->pause();
+		setStatus(Paused);
+		return;
+	}
+
 	if (_kind == Spotify)
 	{
 		_spotify->pause();
@@ -573,6 +637,9 @@ void	MusicPlayer::toggle()
 
 void	MusicPlayer::stop()
 {
+	if (_kind == Focus)
+		_radio->stop();
+
 	if (_kind == Spotify)
 	{
 		if (_wantsPlayback)
@@ -770,6 +837,36 @@ void	MusicPlayer::onSpotifyFailed(const QString &reason)
 	_spotifyStarted.clear();
 
 	setStatus(Failed, reason);
+}
+
+void	MusicPlayer::onRadioStateChanged()
+{
+	if (_kind != Focus)
+		return;
+
+	switch (_radio->state())
+	{
+		case FocusRadio::Playing:
+			_wantsPlayback = true;
+			setStatus(Playing);
+			break;
+		case FocusRadio::Loading:
+			setStatus(Connecting, _radio->statusText());
+			break;
+		case FocusRadio::Paused:
+			_wantsPlayback = false;
+			setStatus(Paused);
+			break;
+		case FocusRadio::Failed:
+			_wantsPlayback = false;
+			setStatus(Failed, _radio->statusText());
+			break;
+		case FocusRadio::Idle:
+		default:
+			if (!_wantsPlayback)
+				setStatus(Idle);
+			break;
+	}
 }
 
 void	MusicPlayer::setStatus(Status status, const QString &errorText)

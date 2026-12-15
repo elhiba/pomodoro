@@ -45,6 +45,13 @@ class AppSettings : public QObject
 	// Whether the task list is offered at all. Off hides its button, drawer and the line
 	// under the timer; the tasks themselves are kept.
 	Q_PROPERTY(bool tasksEnabled READ tasksEnabled WRITE setTasksEnabled NOTIFY tasksEnabledChanged)
+
+	// Focus Radio: the mood picked for focus blocks, the crossfade between tracks, how much
+	// disk its cache may use, and whether it plays the starter collection or everything.
+	Q_PROPERTY(QString radioMood READ radioMood WRITE setRadioMood NOTIFY radioMoodChanged)
+	Q_PROPERTY(int radioCrossfade READ radioCrossfade WRITE setRadioCrossfade NOTIFY radioCrossfadeChanged)
+	Q_PROPERTY(int radioCacheMb READ radioCacheMb WRITE setRadioCacheMb NOTIFY radioCacheMbChanged)
+	Q_PROPERTY(QString radioScope READ radioScope WRITE setRadioScope NOTIFY radioScopeChanged)
 	// Where the music comes from, and each source's own choice, kept separately so that
 	// switching between them does not lose any.
 	Q_PROPERTY(QString musicSource READ musicSource WRITE setMusicSource NOTIFY musicSourceChanged)
@@ -106,6 +113,8 @@ class AppSettings : public QObject
 		static constexpr int	DefaultMiniTimerX = -1;
 		static constexpr int	DefaultMiniTimerY = -1;
 		static constexpr bool	DefaultTasksEnabled = true;
+		static constexpr int	DefaultRadioCrossfade = 6;
+		static constexpr int	DefaultRadioCacheMb = 2048;
 		static constexpr bool	DefaultFontOnTitle = false;
 		static constexpr bool	DefaultDiscordShowMusic = true;
 		static constexpr bool	DefaultHideWhenMinimized = true;
@@ -143,6 +152,10 @@ class AppSettings : public QObject
 		int		miniTimerX() const;
 		int		miniTimerY() const;
 		bool	tasksEnabled() const;
+		QString	radioMood() const;
+		int		radioCrossfade() const;
+		int		radioCacheMb() const;
+		QString	radioScope() const;
 		QString	musicSource() const;
 		QString	radioUrl() const;
 		QString	youtubeUrl() const;
@@ -181,6 +194,10 @@ class AppSettings : public QObject
 		void	setMiniTimerX(int value);
 		void	setMiniTimerY(int value);
 		void	setTasksEnabled(bool value);
+		void	setRadioMood(const QString &value);
+		void	setRadioCrossfade(int seconds);
+		void	setRadioCacheMb(int megabytes);
+		void	setRadioScope(const QString &value);
 		void	setMusicSource(const QString &value);
 		void	setRadioUrl(const QString &url);
 		void	setYoutubeUrl(const QString &url);
@@ -218,6 +235,10 @@ class AppSettings : public QObject
 		void	miniTimerXChanged();
 		void	miniTimerYChanged();
 		void	tasksEnabledChanged();
+		void	radioMoodChanged();
+		void	radioCrossfadeChanged();
+		void	radioCacheMbChanged();
+		void	radioScopeChanged();
 		void	musicSourceChanged();
 		void	radioUrlChanged();
 		void	youtubeUrlChanged();
@@ -255,6 +276,10 @@ class AppSettings : public QObject
 		int		_miniTimerX = DefaultMiniTimerX;
 		int		_miniTimerY = DefaultMiniTimerY;
 		bool	_tasksEnabled = DefaultTasksEnabled;
+		QString	_radioMood = QStringLiteral("auto");
+		int		_radioCrossfade = DefaultRadioCrossfade;
+		int		_radioCacheMb = DefaultRadioCacheMb;
+		QString	_radioScope = QStringLiteral("starter");
 		QString	_musicSource;
 		QString	_radioUrl;
 		QString	_youtubeUrl;

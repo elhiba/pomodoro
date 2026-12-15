@@ -14,6 +14,7 @@
 
 #include <QtQml/qqmlregistration.h>
 
+#include "FocusRadio.hpp"
 #include "MediaControls.hpp"
 #include "SpotifyClient.hpp"
 #include "StreamMetadata.hpp"
@@ -48,7 +49,9 @@
 //   * a YouTube link is first turned into a direct audio URL by yt-dlp, again on every
 //     (re)connect because those URLs expire, and then plays here the same way;
 //   * "spotify:" or "spotify:<uri>" is handed to SpotifyClient, which drives the user's
-//     own Spotify player -- the sound comes out of Spotify, not this process.
+//     own Spotify player -- the sound comes out of Spotify, not this process;
+//   * "focus:" is handed to FocusRadio, the app's own endless station of openly licensed
+//     tracks, which plays them itself from its cache.
 class MusicPlayer : public QObject
 {
 	Q_OBJECT
@@ -67,6 +70,7 @@ class MusicPlayer : public QObject
 	// The helpers behind the YouTube and Spotify sources, for the settings panel.
 	Q_PROPERTY(YtDlp *youtube READ youtube CONSTANT)
 	Q_PROPERTY(SpotifyClient *spotify READ spotify CONSTANT)
+	Q_PROPERTY(FocusRadio *radio READ radio CONSTANT)
 	Q_PROPERTY(SourceKind sourceKind READ sourceKind NOTIFY sourceChanged)
 
 	// Cover art or thumbnail of what is playing, empty for a radio stream.
@@ -107,7 +111,8 @@ class MusicPlayer : public QObject
 		{
 			Stream,
 			YouTube,
-			Spotify
+			Spotify,
+			Focus
 		};
 		Q_ENUM(SourceKind)
 
@@ -130,6 +135,7 @@ class MusicPlayer : public QObject
 
 		YtDlp			*youtube() const;
 		SpotifyClient	*spotify() const;
+		FocusRadio		*radio() const;
 		SourceKind		sourceKind() const;
 		QString			artUrl() const;
 		bool			canSkip() const;
@@ -197,6 +203,7 @@ class MusicPlayer : public QObject
 		void	onYouTubeFailed(const QString &reason);
 		void	onSpotifyStarted();
 		void	onSpotifyFailed(const QString &reason);
+		void	onRadioStateChanged();
 
 	private:
 		// Long enough for a slow connection to a live stream, short enough that a dead
@@ -261,6 +268,7 @@ class MusicPlayer : public QObject
 		MediaControls	*_controls = nullptr;
 		YtDlp			*_ytDlp = nullptr;
 		SpotifyClient	*_spotify = nullptr;
+		FocusRadio		*_radio = nullptr;
 
 		SourceKind	_kind = Stream;
 

@@ -26,6 +26,15 @@ namespace
 	const char *const	KeyMiniTimerX = "window/miniTimerX";
 	const char *const	KeyMiniTimerY = "window/miniTimerY";
 	const char *const	KeyTasksEnabled = "tasks/enabled";
+	const char *const	KeyRadioMood = "radio/mood";
+	const char *const	KeyRadioCrossfade = "radio/crossfade";
+	const char *const	KeyRadioCacheMb = "radio/cacheMb";
+	const char *const	KeyRadioScope = "radio/scope";
+
+	const QStringList	RadioMoods = {
+		QStringLiteral("auto"), QStringLiteral("deep"), QStringLiteral("programming"),
+		QStringLiteral("studying"), QStringLiteral("creative"), QStringLiteral("night")
+	};
 	const char *const	KeyMusicSource = "music/source";
 	const char *const	KeyRadioUrl = "music/radioUrl";
 	const char *const	KeyYoutubeUrl = "music/youtubeUrl";
@@ -47,7 +56,7 @@ namespace
 const QStringList	&AppSettings::musicSources()
 {
 	static const QStringList	sources = {
-		QStringLiteral("radio"), QStringLiteral("youtube"), QStringLiteral("spotify")
+		QStringLiteral("radio"), QStringLiteral("youtube"), QStringLiteral("spotify"), QStringLiteral("focus")
 	};
 
 	return sources;
@@ -451,6 +460,76 @@ void	AppSettings::setTasksEnabled(bool value)
 	emit tasksEnabledChanged();
 }
 
+QString	AppSettings::radioMood() const
+{
+	return _radioMood;
+}
+
+int	AppSettings::radioCrossfade() const
+{
+	return _radioCrossfade;
+}
+
+int	AppSettings::radioCacheMb() const
+{
+	return _radioCacheMb;
+}
+
+QString	AppSettings::radioScope() const
+{
+	return _radioScope;
+}
+
+void	AppSettings::setRadioMood(const QString &value)
+{
+	if (_radioMood == value || !RadioMoods.contains(value))
+		return;
+
+	_radioMood = value;
+	store(KeyRadioMood, value);
+
+	emit radioMoodChanged();
+}
+
+void	AppSettings::setRadioCrossfade(int seconds)
+{
+	seconds = qBound(0, seconds, 12);
+
+	if (_radioCrossfade == seconds)
+		return;
+
+	_radioCrossfade = seconds;
+	store(KeyRadioCrossfade, seconds);
+
+	emit radioCrossfadeChanged();
+}
+
+void	AppSettings::setRadioCacheMb(int megabytes)
+{
+	megabytes = qBound(200, megabytes, 100000);
+
+	if (_radioCacheMb == megabytes)
+		return;
+
+	_radioCacheMb = megabytes;
+	store(KeyRadioCacheMb, megabytes);
+
+	emit radioCacheMbChanged();
+}
+
+void	AppSettings::setRadioScope(const QString &value)
+{
+	QString	scope = value == QLatin1String("full") ? value : QStringLiteral("starter");
+
+	if (_radioScope == scope)
+		return;
+
+	_radioScope = scope;
+	store(KeyRadioScope, scope);
+
+	emit radioScopeChanged();
+}
+
 void	AppSettings::setMusicSource(const QString &value)
 {
 	if (_musicSource == value || !musicSources().contains(value))
@@ -659,6 +738,9 @@ void	AppSettings::restoreDefaults()
 	setCloseMinimizes(DefaultCloseMinimizes);
 	setMiniTimer(DefaultMiniTimer);
 	setTasksEnabled(DefaultTasksEnabled);
+	setRadioMood(QStringLiteral("auto"));
+	setRadioCrossfade(DefaultRadioCrossfade);
+	setRadioCacheMb(DefaultRadioCacheMb);
 	setMusicSource(QStringLiteral("radio"));
 	setRadioUrl(defaultStreamUrl());
 	setYoutubeUrl(defaultYoutubeUrl());
@@ -695,6 +777,16 @@ void	AppSettings::load()
 	_miniTimerX = _store.value(KeyMiniTimerX, DefaultMiniTimerX).toInt();
 	_miniTimerY = _store.value(KeyMiniTimerY, DefaultMiniTimerY).toInt();
 	_tasksEnabled = _store.value(KeyTasksEnabled, DefaultTasksEnabled).toBool();
+
+	_radioMood = _store.value(KeyRadioMood, QStringLiteral("auto")).toString();
+
+	if (!RadioMoods.contains(_radioMood))
+		_radioMood = QStringLiteral("auto");
+
+	_radioCrossfade = qBound(0, _store.value(KeyRadioCrossfade, DefaultRadioCrossfade).toInt(), 12);
+	_radioCacheMb = qBound(200, _store.value(KeyRadioCacheMb, DefaultRadioCacheMb).toInt(), 100000);
+	_radioScope = _store.value(KeyRadioScope, QStringLiteral("starter")).toString() == QLatin1String("full")
+		? QStringLiteral("full") : QStringLiteral("starter");
 	// Before there was a choice of source there was only the stream URL. Someone who had
 	// changed it keeps their link as a custom one; everyone else starts on the radio list,
 	// on the same station they were already hearing.

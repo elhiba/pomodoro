@@ -182,6 +182,7 @@ Rectangle
 					{
 						case "youtube": return "assets/icons/youtube.svg"
 						case "spotify": return "assets/icons/spotify.svg"
+						case "focus": return "assets/icons/focusRadio.svg"
 						default: return "assets/icons/radio.svg"
 					}
 				}

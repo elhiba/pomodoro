@@ -9,7 +9,7 @@ import Pomodoro
 // The music panel: a small window inside the app, opened from the title bar, for picking
 // and controlling what plays without going through the settings.
 //
-// On top: the three sources as icons, then what is playing now -- cover, title, and
+// On top: the four sources as icons, then what is playing now -- cover, title, and
 // previous / play-pause / next. Below, the chosen source's own view: the station list
 // (with "+" to add one's own), YouTube search and playlists, or the Spotify library.
 Item
@@ -558,6 +558,484 @@ Item
 			anchors.left: parent.left
 			anchors.right: parent.right
 			anchors.margins: 14
+
+			// Focus Radio: what it is playing and why, the mood, feedback, the library and
+			// its credits. Everything here only reads MusicPlayer.radio or calls its slots.
+			Flickable
+			{
+				id: focusView
+
+				readonly property var radio: MusicPlayer.radio
+				readonly property bool playingHere: rootPanel.playingSource === "focus"
+					&& focusView.radio.trackId > 0
+				readonly property var stats: focusView.radio.stats
+
+				anchors.fill: parent
+				visible: rootPanel.source === "focus"
+
+				clip: true
+				boundsBehavior: Flickable.StopAtBounds
+				contentWidth: width
+				contentHeight: focusColumn.height + 8
+
+				ScrollBar.vertical: SlimScrollBar {}
+
+				Column
+				{
+					id: focusColumn
+
+					width: focusView.width - 10
+					spacing: 12
+
+					// Not playing yet: one button, and a line on what this is.
+					Column
+					{
+						width: parent.width
+						spacing: 8
+						visible: !focusView.playingHere
+
+						Text
+						{
+							width: parent.width
+							text: "An endless lo-fi station that keeps track of what you have heard, so nothing comes back until you have had time to forget it. Openly licensed music, cached on this computer as it plays."
+							color: Qt.rgba(1, 1, 1, 0.75)
+							font.pixelSize: 12
+							wrapMode: Text.WordWrap
+						}
+
+						PillButton
+						{
+							label: "Start Focus radio"
+
+							onClicked:
+							{
+								rootPanel.takeOver("focus")
+								MusicPlayer.play()
+							}
+						}
+					}
+
+					// Why this track, and the three things to say about it.
+					Item
+					{
+						width: parent.width
+						height: 34
+						visible: focusView.playingHere
+
+						Text
+						{
+							anchors.left: parent.left
+							anchors.right: feedback.left
+							anchors.rightMargin: 8
+							anchors.verticalCenter: parent.verticalCenter
+
+							text: focusView.radio.pickReason
+							textFormat: Text.PlainText
+							color: Qt.rgba(1, 1, 1, 0.6)
+							font.pixelSize: 11
+							elide: Text.ElideRight
+						}
+
+						Row
+						{
+							id: feedback
+
+							anchors.right: parent.right
+							anchors.verticalCenter: parent.verticalCenter
+							spacing: 2
+
+							TransportButton
+							{
+								iconSource: focusView.radio.liked > 0 ? "assets/icons/heartFilled.svg" : "assets/icons/heart.svg"
+
+								ToolTip.visible: hovered
+								ToolTip.delay: 500
+								ToolTip.text: focusView.radio.liked > 0 ? "Liked: kept offline" : "Like: play it a little more often and keep it offline"
+
+								onClicked:
+									focusView.radio.like()
+							}
+
+							TransportButton
+							{
+								iconSource: "assets/icons/thumbDown.svg"
+
+								ToolTip.visible: hovered
+								ToolTip.delay: 500
+								ToolTip.text: "Not for me: skip it and play it rarely"
+
+								onClicked:
+									focusView.radio.dislike()
+							}
+
+							TransportButton
+							{
+								iconSource: "assets/icons/eyeOff.svg"
+
+								ToolTip.visible: hovered
+								ToolTip.delay: 500
+								ToolTip.text: "Never play this again"
+
+								onClicked:
+									focusView.radio.hide()
+							}
+						}
+					}
+
+					// The credit the licence asks for, for the track playing now.
+					Text
+					{
+						id: creditLine
+
+						width: parent.width
+						visible: focusView.playingHere && focusView.radio.credit.length > 0
+
+						text: "<a href=\"" + focusView.radio.sourcePage + "\">"
+							+ focusView.radio.album + "</a> · " + focusView.radio.credit
+						textFormat: Text.StyledText
+						linkColor: "white"
+						color: Qt.rgba(1, 1, 1, 0.5)
+						font.pixelSize: 11
+						wrapMode: Text.WordWrap
+
+						onLinkActivated: (link) => Qt.openUrlExternally(link)
+
+						HoverHandler
+						{
+							cursorShape: creditLine.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
+						}
+					}
+
+					// ------------------------------------------------ mood
+
+					Text
+					{
+						text: "MOOD FOR FOCUS BLOCKS"
+						color: Qt.rgba(1, 1, 1, 0.5)
+						font.pixelSize: 10
+						font.bold: true
+						font.letterSpacing: 1
+					}
+
+					Flow
+					{
+						width: parent.width
+						spacing: 6
+
+						Repeater
+						{
+							model: [
+								{ key: "auto", label: "Auto" },
+								{ key: "deep", label: "Deep work" },
+								{ key: "programming", label: "Programming" },
+								{ key: "studying", label: "Studying" },
+								{ key: "creative", label: "Creative" },
+								{ key: "night", label: "Night" }
+							]
+
+							delegate: Chip
+							{
+								id: moodChip
+
+								required property var modelData
+
+								label: moodChip.modelData.label
+								selected: AppSettings.radioMood === moodChip.modelData.key
+
+								onClicked:
+									AppSettings.radioMood = moodChip.modelData.key
+							}
+						}
+					}
+
+					Text
+					{
+						width: parent.width
+						text: "Breaks switch to a lighter mix by themselves, fading over rather than cutting the track. Auto plays deep work by day and night music after ten."
+						color: Qt.rgba(1, 1, 1, 0.45)
+						font.pixelSize: 11
+						wrapMode: Text.WordWrap
+					}
+
+					// ------------------------------------------------ discovery
+
+					Row
+					{
+						width: parent.width
+						spacing: 6
+
+						Repeater
+						{
+							model: [
+								{ value: focusView.stats.uniqueHeard || 0, label: "tracks heard" },
+								{ value: (focusView.stats.hours || 0).toFixed(1), label: "hours" },
+								{ value: focusView.stats.newThisWeek || 0, label: "new this week" },
+								{ value: (focusView.stats.explored || 0) + "%", label: "explored" }
+							]
+
+							delegate: Rectangle
+							{
+								id: statTile
+
+								required property var modelData
+
+								width: (focusColumn.width - 18) / 4
+								height: 52
+								radius: 10
+								color: Qt.rgba(0, 0, 0, 0.18)
+
+								Column
+								{
+									anchors.centerIn: parent
+									spacing: 2
+
+									Text
+									{
+										anchors.horizontalCenter: parent.horizontalCenter
+										text: statTile.modelData.value
+										color: "white"
+										font.pixelSize: 16
+										font.bold: true
+									}
+
+									Text
+									{
+										anchors.horizontalCenter: parent.horizontalCenter
+										text: statTile.modelData.label
+										color: Qt.rgba(1, 1, 1, 0.55)
+										font.pixelSize: 10
+									}
+								}
+							}
+						}
+					}
+
+					// ------------------------------------------------ library
+
+					Text
+					{
+						text: "LIBRARY"
+						color: Qt.rgba(1, 1, 1, 0.5)
+						font.pixelSize: 10
+						font.bold: true
+						font.letterSpacing: 1
+					}
+
+					Item
+					{
+						width: parent.width
+						height: 34
+
+						Text
+						{
+							anchors.left: parent.left
+							anchors.right: scopeBtn.left
+							anchors.rightMargin: 8
+							anchors.verticalCenter: parent.verticalCenter
+
+							text: (AppSettings.radioScope === "full" ? "Full catalogue · " : "Starter collection · ")
+								+ (focusView.stats.pool || 0) + " tracks · "
+								+ (focusView.stats.cached || 0) + " on disk (" + (focusView.stats.cachedMb || 0) + " MB)"
+							color: "white"
+							font.pixelSize: 12
+							elide: Text.ElideRight
+						}
+
+						PillButton
+						{
+							id: scopeBtn
+
+							anchors.right: parent.right
+							anchors.verticalCenter: parent.verticalCenter
+
+							label: AppSettings.radioScope === "full" ? "Starter only" : "Unlock all"
+
+							ToolTip.visible: hovered
+							ToolTip.delay: 500
+							ToolTip.text: AppSettings.radioScope === "full"
+								? "Go back to the curated starter collection"
+								: "Play from the whole freelofi.com catalogue. Tracks are still fetched one at a time as they are needed."
+
+							onClicked:
+								AppSettings.radioScope = AppSettings.radioScope === "full" ? "starter" : "full"
+						}
+					}
+
+					Row
+					{
+						spacing: 6
+
+						Text
+						{
+							anchors.verticalCenter: parent.verticalCenter
+							text: "Crossfade"
+							color: Qt.rgba(1, 1, 1, 0.7)
+							font.pixelSize: 12
+							rightPadding: 4
+						}
+
+						Repeater
+						{
+							model: [ 0, 3, 6, 10 ]
+
+							delegate: Chip
+							{
+								id: fadeChip
+
+								required property int modelData
+
+								label: fadeChip.modelData === 0 ? "Off" : fadeChip.modelData + " s"
+								selected: AppSettings.radioCrossfade === fadeChip.modelData
+
+								onClicked:
+									AppSettings.radioCrossfade = fadeChip.modelData
+							}
+						}
+					}
+
+					Text
+					{
+						width: parent.width
+						text: focusView.radio.sourceStatus
+							+ ((focusView.stats.rejected || 0) > 0 ? "\n" + focusView.stats.rejected + " tracks set aside by the quality checks" : "")
+							+ ((focusView.stats.review || 0) > 0 ? ", " + focusView.stats.review + " waiting for review" : "")
+						textFormat: Text.PlainText
+						visible: text.length > 0
+						color: Qt.rgba(1, 1, 1, 0.45)
+						font.pixelSize: 11
+						wrapMode: Text.WordWrap
+					}
+
+					// ------------------------------------------------ history
+
+					Text
+					{
+						text: "RECENTLY PLAYED"
+						visible: focusView.radio.history.length > 0
+						color: Qt.rgba(1, 1, 1, 0.5)
+						font.pixelSize: 10
+						font.bold: true
+						font.letterSpacing: 1
+					}
+
+					Repeater
+					{
+						model: focusView.radio.history.slice(0, 15)
+
+						delegate: Rectangle
+						{
+							id: historyRow
+
+							required property var modelData
+
+							width: focusColumn.width
+							height: 40
+							radius: 8
+							color: historyHover.hovered ? Qt.rgba(1, 1, 1, 0.1) : "transparent"
+
+							Column
+							{
+								anchors.left: parent.left
+								anchors.leftMargin: 8
+								anchors.right: whenText.left
+								anchors.rightMargin: 8
+								anchors.verticalCenter: parent.verticalCenter
+
+								Text
+								{
+									width: parent.width
+									text: historyRow.modelData.title
+									textFormat: Text.PlainText
+									color: "white"
+									font.pixelSize: 12
+									elide: Text.ElideRight
+								}
+
+								Text
+								{
+									width: parent.width
+									text: historyRow.modelData.artist + " · " + historyRow.modelData.album
+										+ (historyRow.modelData.outcome === "skipped" ? " · skipped" : "")
+										+ (historyRow.modelData.liked > 0 ? " · liked" : "")
+									textFormat: Text.PlainText
+									color: Qt.rgba(1, 1, 1, 0.5)
+									font.pixelSize: 10
+									elide: Text.ElideRight
+								}
+							}
+
+							Text
+							{
+								id: whenText
+
+								anchors.right: parent.right
+								anchors.rightMargin: 8
+								anchors.verticalCenter: parent.verticalCenter
+
+								text: Qt.formatTime(historyRow.modelData.at, "hh:mm")
+								color: Qt.rgba(1, 1, 1, 0.45)
+								font.pixelSize: 10
+							}
+
+							HoverHandler
+							{
+								id: historyHover
+								cursorShape: Qt.PointingHandCursor
+							}
+
+							ToolTip.visible: historyHover.hovered
+							ToolTip.delay: 600
+							ToolTip.text: "Play this again"
+
+							TapHandler
+							{
+								onTapped:
+								{
+									rootPanel.takeOver("focus")
+									focusView.radio.replay(historyRow.modelData.trackId)
+								}
+							}
+						}
+					}
+
+					// ------------------------------------------------ credits
+
+					Text
+					{
+						text: "CREDITS"
+						visible: focusView.radio.credits.length > 0
+						color: Qt.rgba(1, 1, 1, 0.5)
+						font.pixelSize: 10
+						font.bold: true
+						font.letterSpacing: 1
+					}
+
+					Repeater
+					{
+						model: focusView.radio.credits
+
+						delegate: Text
+						{
+							id: creditRow
+
+							required property var modelData
+
+							width: focusColumn.width
+							text: "<a href=\"" + creditRow.modelData.sourcePage + "\">"
+								+ creditRow.modelData.album + "</a> by " + creditRow.modelData.artist
+								+ " · <a href=\"" + creditRow.modelData.licenceUrl + "\">"
+								+ creditRow.modelData.licence + "</a>"
+							textFormat: Text.StyledText
+							linkColor: "white"
+							color: Qt.rgba(1, 1, 1, 0.55)
+							font.pixelSize: 11
+							wrapMode: Text.WordWrap
+
+							onLinkActivated: (link) => Qt.openUrlExternally(link)
+						}
+					}
+				}
+			}
 
 			// Radio: every station as a tile.
 			GridView
@@ -1910,6 +2388,7 @@ Item
 		{
 			case "youtube": return "assets/icons/youtube.svg"
 			case "spotify": return "assets/icons/spotify.svg"
+			case "focus": return "assets/icons/focusRadio.svg"
 			default: return "assets/icons/radio.svg"
 		}
 	}

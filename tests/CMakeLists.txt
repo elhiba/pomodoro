@@ -1,7 +1,7 @@
 # Only the pure-logic classes are built into the test binary, straight from source.
 # Linking the tests against the app target is not an option: qt_add_executable produces
 # an executable, not a library, and the QML module resources would come along with it.
-find_package(Qt6 6.5 REQUIRED COMPONENTS Test Qml Network Gui)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Test Qml Network Gui Sql)
 
 qt_add_executable(tst_pomodorotimer
 	tst_pomodorotimer.cpp
@@ -70,3 +70,36 @@ if(APPLE)
 	add_test(NAME TrayIconCocoa COMMAND tst_trayicon)
 	set_tests_properties(TrayIconCocoa PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=cocoa;QT_QUICK_BACKEND=software")
 endif()
+
+# The Focus Radio's selector, and the listening simulation built on it. radiosim on its
+# own prints the full report; with --check it is a pass/fail test on the thresholds.
+qt_add_executable(tst_radio
+	tst_radio.cpp
+	../src/core/RadioSelector.cpp
+	../src/core/RadioLibrary.cpp
+	../src/core/RadioSources.cpp
+	../src/core/RadioAnalyzer.cpp
+	../src/core/RadioDownloads.cpp
+)
+
+target_include_directories(tst_radio PRIVATE ../src/core)
+
+target_link_libraries(tst_radio PRIVATE
+	Qt6::Core
+	Qt6::Network
+	Qt6::Sql
+	Qt6::Test
+)
+
+add_test(NAME Radio COMMAND tst_radio)
+set_tests_properties(Radio PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+qt_add_executable(radiosim
+	radiosim.cpp
+	../src/core/RadioSelector.cpp
+)
+
+target_include_directories(radiosim PRIVATE ../src/core)
+target_link_libraries(radiosim PRIVATE Qt6::Core)
+
+add_test(NAME RadioSimulation COMMAND radiosim --check)

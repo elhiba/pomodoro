@@ -148,6 +148,8 @@ Window
 				return AppSettings.youtubeUrl
 			case "spotify":
 				return AppSettings.spotifyUri.length > 0 ? AppSettings.spotifyUri : "spotify:"
+			case "focus":
+				return "focus:"
 			default:
 				return AppSettings.radioUrl
 		}
@@ -175,6 +177,43 @@ Window
 		target: MusicPlayer
 		property: "volume"
 		value: AppSettings.musicVolume
+	}
+
+	// Focus Radio follows the timer: focus blocks get the chosen mood, breaks their own
+	// profiles. The settings are bound one way, like the timer's durations.
+	Binding
+	{
+		target: MusicPlayer.radio
+		property: "sessionMode"
+		value: pomodoroTimer.mode
+	}
+
+	Binding
+	{
+		target: MusicPlayer.radio
+		property: "mood"
+		value: AppSettings.radioMood
+	}
+
+	Binding
+	{
+		target: MusicPlayer.radio
+		property: "crossfadeSeconds"
+		value: AppSettings.radioCrossfade
+	}
+
+	Binding
+	{
+		target: MusicPlayer.radio
+		property: "cacheLimitMb"
+		value: AppSettings.radioCacheMb
+	}
+
+	Binding
+	{
+		target: MusicPlayer.radio
+		property: "scope"
+		value: AppSettings.radioScope
 	}
 
 	// With "play only during focus" on, the stream follows the timer instead of the
