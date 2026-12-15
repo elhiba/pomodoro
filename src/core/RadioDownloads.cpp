@@ -168,7 +168,10 @@ void	RadioDownloads::onReadyRead()
 	if (statusCode != 200 && statusCode != 206)
 		return;
 
-	_part.write(_reply->readAll());
+	QByteArray	data = _reply->readAll();
+
+	_part.write(data);
+	_reply->setProperty("received", _reply->property("received").toLongLong() + data.size());
 
 	if (_part.size() > MaximumBytes)
 		_reply->abort();
@@ -189,7 +192,19 @@ void	RadioDownloads::onFinished()
 	QString	type = reply->header(QNetworkRequest::ContentTypeHeader).toString();
 
 	if (reply->error() == QNetworkReply::NoError && (statusCode == 200 || statusCode == 206))
-		_part.write(reply->readAll());
+	{
+		QByteArray	rest = reply->readAll();
+
+		_part.write(rest);
+		reply->setProperty("received", reply->property("received").toLongLong() + rest.size());
+	}
+
+	// Fewer bytes than the server announced is a dropped connection, whatever the reply
+	// says. Some Qt versions report a connection closed mid-body as a clean finish, which
+	// would have kept half a track as if it were the whole of it.
+	bool		ok = false;
+	qint64		announced = reply->header(QNetworkRequest::ContentLengthHeader).toLongLong(&ok);
+	bool		truncated = ok && announced > 0 && reply->property("received").toLongLong() < announced;
 
 	_part.close();
 
@@ -201,7 +216,8 @@ void	RadioDownloads::onFinished()
 	}
 
 	// 416: the .part was already complete, and the server says there is nothing left.
-	bool	complete = (reply->error() == QNetworkReply::NoError && (statusCode == 200 || statusCode == 206))
+	bool	complete = (reply->error() == QNetworkReply::NoError && (statusCode == 200 || statusCode == 206)
+			&& !truncated)
 		|| statusCode == 416;
 
 	if (!complete)
