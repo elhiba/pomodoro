@@ -17,6 +17,10 @@ Rectangle
 	signal tasksRequested()
 	signal musicPanelRequested()
 
+	// Minimising goes through Main.qml rather than straight to the window: on Wayland the
+	// desktop never confirms a minimise, so only the window's owner knows it happened.
+	signal minimizeRequested()
+
 	function toggleMaximized()
 	{
 		if (rootMenu.Window.window.visibility === Window.Maximized)
@@ -470,7 +474,7 @@ Rectangle
             icon.color: "#e3e3e3"
             
             onClicked:
-                Window.window.showMinimized()
+                rootMenu.minimizeRequested()
         }
 
 		Button

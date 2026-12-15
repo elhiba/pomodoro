@@ -41,7 +41,7 @@ Window
 		{
 			// No tray to hide into. Minimising at least leaves the window reachable
 			// from the task switcher instead of vanishing with no way back.
-			mainWindow.showMinimized()
+			mainWindow.minimiseWindow()
 		}
 	}
 
@@ -254,6 +254,9 @@ Window
 
 		onMusicPanelRequested:
 			mainWindow.toggleDrawer(musicPanel)
+
+		onMinimizeRequested:
+			mainWindow.minimiseWindow()
 	}
 
 	// Lives here rather than inside TopMenu, which used to anchor it past its own
@@ -768,6 +771,35 @@ Window
 	// when one of those is there to bring it back.
 	property bool minimisedAway: false
 
+	// Minimised by the app itself and not yet brought back. Needed on Wayland, where the
+	// desktop never says a window is minimised: Qt reports Minimized for an instant and
+	// then Windowed again, so the visibility alone cannot keep the mini timer up. The
+	// window coming back to the front is what clears it.
+	property bool minimisedByApp: false
+
+	onActiveChanged:
+	{
+		if (mainWindow.active)
+			mainWindow.minimisedByApp = false
+	}
+
+	// The app's own minimise: the title bar button, and closing with no tray to hide in.
+	// When the window is to be hidden while minimised, it is hidden straight away rather
+	// than after the desktop confirms the minimise, which on Wayland it never does.
+	function minimiseWindow()
+	{
+		if (AppSettings.hideWhenMinimized && (AppSettings.miniTimer || TrayIcon.available))
+		{
+			mainWindow.wasMaximized = mainWindow.visibility === Window.Maximized
+			mainWindow.minimisedAway = true
+			mainWindow.hide()
+			return
+		}
+
+		mainWindow.minimisedByApp = true
+		mainWindow.showMinimized()
+	}
+
 	onVisibilityChanged:
 	{
 		if (mainWindow.visibility === Window.Maximized)
@@ -793,6 +825,7 @@ Window
 	function restoreWindow()
 	{
 		mainWindow.minimisedAway = false
+		mainWindow.minimisedByApp = false
 
 		// show() alone leaves a minimised window minimised.
 		if (mainWindow.wasMaximized)
@@ -815,7 +848,8 @@ Window
 		themeColor: mainWindow.themeColor
 
 		visible: AppSettings.miniTimer
-			&& (mainWindow.visibility === Window.Minimized || mainWindow.minimisedAway)
+			&& (mainWindow.visibility === Window.Minimized || mainWindow.minimisedAway
+				|| (mainWindow.minimisedByApp && !mainWindow.active))
 
 		onRestoreRequested:
 			mainWindow.restoreWindow()

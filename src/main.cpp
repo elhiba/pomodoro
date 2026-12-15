@@ -42,6 +42,21 @@ int main(int ac, char **av)
 		qputenv("QT_QPA_PLATFORM", "windows:fontengine=directwrite");
 #endif
 
+#if defined(Q_OS_LINUX)
+	// Through XWayland on a Wayland desktop, as the release AppImage already runs. Wayland
+	// does not let an app place its own windows, keep one above the others, or learn that
+	// it was minimised -- and the mini timer needs all three: it is meant to float in a
+	// corner of the user's choosing, on top, while the main window is away. Natively it
+	// appeared wherever GNOME put it, could be buried under other windows, and could not
+	// remember where it was dragged. Left alone when QT_QPA_PLATFORM is set, so native
+	// Wayland is still one variable away, and when there is no X server to talk to.
+	if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")
+		&& qgetenv("XDG_SESSION_TYPE") == "wayland" && !qEnvironmentVariableIsEmpty("DISPLAY"))
+	{
+		qputenv("QT_QPA_PLATFORM", "xcb");
+	}
+#endif
+
 	// QApplication rather than QGuiApplication: QSystemTrayIcon and QMenu come from Qt
 	// Widgets, and there is no Qt Quick equivalent for a system tray entry.
 	QApplication	pomodoro(ac, av);

@@ -44,8 +44,21 @@ Window
 
 	flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.WindowDoesNotAcceptFocus
 
+	// Under native Wayland only: a window of its own rather than a child of the main one.
+	// Declared inside Main.qml it is made transient for the main window, and Wayland takes
+	// a hidden window's transient children down with it, so the mini timer was destroyed
+	// a fraction of a millisecond after it was created and never reached the screen.
+	// Everywhere else it stays a child: on X11 that is part of what keeps it out of the
+	// taskbar and Alt+Tab, which Wayland has no way to ask for at all.
+	Component.onCompleted:
+		if (Qt.platform.pluginName === "wayland")
+			rootMini.transientParent = null
+
 	// Transparent so the rounded card below is the window's real shape.
 	color: "transparent"
+
+	// How far the timer always stays from a screen's edges.
+	readonly property int edgeMargin: 8
 
 	// A stored position is only trusted if it still lands on a screen; a monitor that has
 	// since been unplugged would otherwise strand the timer somewhere nobody can see.
@@ -53,22 +66,82 @@ Window
 	// top right, where it would sit on every maximised window's close button.
 	function place()
 	{
-		let left = Screen.virtualX
-		let top = Screen.virtualY
-		let right = left + Screen.desktopAvailableWidth
-		let bottom = top + Screen.desktopAvailableHeight
-
 		let x = AppSettings.miniTimerX
 		let y = AppSettings.miniTimerY
 
-		if (x < left || y < top || x + rootMini.width > right || y + rootMini.height > bottom)
+		if (rootMini.screenAt(x + rootMini.width / 2, y + rootMini.height / 2) === null)
 		{
-			x = right - rootMini.width - 24
-			y = bottom - rootMini.height - 24
+			x = Screen.virtualX + Screen.desktopAvailableWidth - rootMini.width - 24
+			y = Screen.virtualY + Screen.desktopAvailableHeight - rootMini.height - 24
 		}
 
 		rootMini.x = x
 		rootMini.y = y
+		rootMini.keepOnScreen()
+	}
+
+	// The screen a point is on, or null when it is on none of them.
+	function screenAt(x, y)
+	{
+		// qmllint disable missing-property
+		let screens = Qt.application.screens
+		// qmllint enable missing-property
+
+		for (let index = 0; index < screens.length; index++)
+		{
+			let screen = screens[index]
+
+			if (x >= screen.virtualX && x < screen.virtualX + screen.width
+				&& y >= screen.virtualY && y < screen.virtualY + screen.height)
+			{
+				return screen
+			}
+		}
+
+		return null
+	}
+
+	// Pulls the whole timer back inside the screen it is mostly on -- or, dropped in a gap
+	// between monitors of different sizes, the nearest one -- so no part of it is ever
+	// past an edge. Run whenever it comes to rest, not during a drag, so the window
+	// manager's own move is never fought mid-gesture.
+	function keepOnScreen()
+	{
+		let centreX = rootMini.x + rootMini.width / 2
+		let centreY = rootMini.y + rootMini.height / 2
+		// qmllint disable missing-property
+		let screens = Qt.application.screens
+		// qmllint enable missing-property
+		let target = null
+		let nearest = Number.MAX_VALUE
+
+		for (let index = 0; index < screens.length; index++)
+		{
+			let screen = screens[index]
+			let dx = Math.max(screen.virtualX - centreX, 0, centreX - (screen.virtualX + screen.width))
+			let dy = Math.max(screen.virtualY - centreY, 0, centreY - (screen.virtualY + screen.height))
+			let distance = dx * dx + dy * dy
+
+			if (distance < nearest)
+			{
+				nearest = distance
+				target = screen
+			}
+		}
+
+		if (target === null)
+			return
+
+		let x = Math.max(target.virtualX + rootMini.edgeMargin,
+			Math.min(rootMini.x, target.virtualX + target.width - rootMini.width - rootMini.edgeMargin))
+		let y = Math.max(target.virtualY + rootMini.edgeMargin,
+			Math.min(rootMini.y, target.virtualY + target.height - rootMini.height - rootMini.edgeMargin))
+
+		if (x !== rootMini.x)
+			rootMini.x = x
+
+		if (y !== rootMini.y)
+			rootMini.y = y
 	}
 
 	onVisibleChanged:
@@ -217,8 +290,10 @@ Window
 			color: toggleButton.hovered ? Qt.darker(rootMini.themeColor, 1.3) : rootMini.themeColor
 		}
 		Accessible.name: rootMini.timer.state === PomodoroTimer.Running ? "Pause timer" : "Start or resume timer"
-		ToolTip.visible: hovered
-		ToolTip.text: Accessible.name
+
+		// No tooltip: the window is only 60 pixels tall, so one had nowhere to go but on
+		// top of the button itself, covering it and swallowing the click it was meant to
+		// explain. The icon says play or pause on its own.
 		onClicked: rootMini.toggleRequested()
 	}
 
@@ -232,16 +307,28 @@ Window
 
 		onTriggered:
 		{
+			rootMini.keepOnScreen()
+
 			AppSettings.miniTimerX = rootMini.x
 			AppSettings.miniTimerY = rootMini.y
 		}
 	}
 
+	// Not under native Wayland, which never tells a window where it is: every position
+	// read there is a made-up 0,0, and saving it would undo the corner the user picked.
+	readonly property bool knowsItsPosition: Qt.platform.pluginName !== "wayland"
+
 	onXChanged:
-		if (rootMini.visible)
+		if (rootMini.visible && rootMini.knowsItsPosition)
 			savePosition.restart()
 
 	onYChanged:
-		if (rootMini.visible)
+		if (rootMini.visible && rootMini.knowsItsPosition)
+			savePosition.restart()
+
+	// Growing digits ("100:00", a wider font) widen the window to the right, which could
+	// push its edge off the screen it was snug against.
+	onWidthChanged:
+		if (rootMini.visible && rootMini.knowsItsPosition)
 			savePosition.restart()
 }
