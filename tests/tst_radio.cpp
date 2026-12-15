@@ -7,6 +7,7 @@
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
+#include <QTimer>
 #include <QtEndian>
 #include <QTest>
 
@@ -84,10 +85,12 @@ namespace
 
 					if (dropFirst && requests == 1)
 					{
-						// Half the body, then the connection dies.
+						// Half the body, then the connection dies -- after a pause, so the
+						// half has really arrived first. Cut off at once, a fast machine
+						// could drop it unread and the retry would have nothing to resume.
 						socket->write(part.left(part.size() / 2));
 						socket->flush();
-						socket->abort();
+						QTimer::singleShot(300, socket, [socket]() { socket->abort(); });
 						return;
 					}
 
@@ -582,8 +585,9 @@ class TestRadio : public QObject
 			downloads.fetch(1, QUrl(QStringLiteral("http://127.0.0.1:%1/a.mp3").arg(server.serverPort())),
 				destination, true);
 
-			// The first attempt dies halfway; the retry asks for the rest only.
-			QTRY_COMPARE_WITH_TIMEOUT(done.size(), 1, 20000);
+			// The first attempt dies halfway; the retry asks for the rest only. Generous: the
+			// retry waits out a 5 s backoff, and a loaded CI machine can add to that.
+			QTRY_COMPARE_WITH_TIMEOUT(done.size(), 1, 60000);
 			QVERIFY(!server.ranges.isEmpty());
 			QVERIFY(server.ranges.first().toLongLong() > 0);
 
@@ -592,6 +596,37 @@ class TestRadio : public QObject
 			QVERIFY(file.open(QIODevice::ReadOnly));
 			QCOMPARE(file.readAll(), server.body);
 			QVERIFY(!QFile::exists(destination + QStringLiteral(".part")));
+		}
+
+		void	ordinaryDownloadArrivesWhole()
+		{
+			TestServer	server;
+
+			// Several megabytes, so it reaches the client in many pieces.
+			server.body = QByteArray(3 * 1024 * 1024, '\0');
+
+			for (int i = 0; i < server.body.size(); i++)
+				server.body[i] = char(i * 13 % 253);
+
+			QVERIFY(server.listen(QHostAddress::LocalHost));
+
+			QTemporaryDir			folder;
+			QNetworkAccessManager	network;
+			RadioDownloads			downloads(&network);
+			QSignalSpy				done(&downloads, &RadioDownloads::finished);
+			QString					destination = folder.filePath(QStringLiteral("4.mp3"));
+
+			downloads.setPolitenessMs(0);
+			downloads.fetch(4, QUrl(QStringLiteral("http://127.0.0.1:%1/b.mp3").arg(server.serverPort())),
+				destination, true);
+
+			QTRY_COMPARE_WITH_TIMEOUT(done.size(), 1, 20000);
+
+			QFile	file(destination);
+
+			QVERIFY(file.open(QIODevice::ReadOnly));
+			QCOMPARE(file.size(), server.body.size());
+			QVERIFY(file.readAll() == server.body);
 		}
 
 		void	missingFilesAndWebPagesFail()

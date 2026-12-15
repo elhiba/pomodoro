@@ -135,6 +135,9 @@ void	RadioDownloads::begin()
 	_sinceLast.start();
 	_reply = _network->get(request);
 
+	// What this request asked to resume from, for the one check on its first data.
+	_reply->setProperty("resumeFrom", _part.size());
+
 	connect(_reply, &QNetworkReply::readyRead, this, &RadioDownloads::onReadyRead);
 	connect(_reply, &QNetworkReply::finished, this, &RadioDownloads::onFinished);
 }
@@ -147,12 +150,19 @@ void	RadioDownloads::onReadyRead()
 	int	statusCode = _reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
 
 	// Asked to resume and the server sent the whole file instead: start the file over.
-	if (statusCode == 200 && _part.size() > 0 && _part.pos() == _part.size()
-		&& !_reply->property("restarted").toBool())
+	// Decided once, on the reply's first data, and only for a request that did ask to
+	// resume. Checked on every piece, it used to fire on the second piece of a perfectly
+	// ordinary download and throw the first piece away, so every track arrived with its
+	// first few kilobytes missing.
+	if (!_reply->property("checked").toBool())
 	{
-		_part.resize(0);
-		_part.seek(0);
-		_reply->setProperty("restarted", true);
+		_reply->setProperty("checked", true);
+
+		if (statusCode == 200 && _reply->property("resumeFrom").toLongLong() > 0)
+		{
+			_part.resize(0);
+			_part.seek(0);
+		}
 	}
 
 	if (statusCode != 200 && statusCode != 206)

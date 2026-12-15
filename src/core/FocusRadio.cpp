@@ -192,6 +192,19 @@ bool	FocusRadio::openLibrary(const QString &databasePath, const QString &cacheFo
 	seedStarter();
 	applyScope();
 
+	// Tracks downloaded before the downloader stopped clipping their first few kilobytes
+	// are fetched again rather than played with a damaged start.
+	if (_library.state(QStringLiteral("cacheFormat")) != QLatin1String("2"))
+	{
+		for (const RadioLibrary::Entry &entry : _library.entries())
+		{
+			if (!entry.file.isEmpty())
+				forget(entry.id);
+		}
+
+		_library.setState(QStringLiteral("cacheFormat"), QStringLiteral("2"));
+	}
+
 	// A track whose file went missing from the cache is simply not cached any more.
 	for (const RadioLibrary::Entry &entry : _library.entries())
 	{

@@ -28,6 +28,8 @@ ENV DEBIAN_FRONTEND=noninteractive
 # *library*; the imageformats plugin that lets QImageReader decode an .svg at all lives in
 # a separate package, and without it every icon in the title bar quietly fails to load
 # with "Unsupported image format" while the rest of the window draws perfectly.
+# libqt6sql6-sqlite is the same kind of trap for Focus Radio: Qt6::Sql links without it,
+# and the library then fails to open at run time.
 RUN apt-get update && apt-get install --no-install-recommends --yes \
         build-essential \
         cmake \
@@ -47,6 +49,7 @@ RUN apt-get update && apt-get install --no-install-recommends --yes \
         libdbus-1-dev \
         \
         qt6-svg-plugins \
+        libqt6sql6-sqlite \
         qml6-module-qtquick \
         qml6-module-qtquick-controls \
         qml6-module-qtquick-dialogs \
