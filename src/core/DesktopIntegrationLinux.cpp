@@ -4,6 +4,7 @@
 #include <QDebug>
 #include <QDir>
 #include <QFile>
+#include <QBuffer>
 #include <QImage>
 #include <QSaveFile>
 #include <QStandardPaths>
@@ -20,6 +21,11 @@
 // Deliberately conservative: the entry is rewritten only when it is missing or points at
 // a different binary, so moving or updating the AppImage fixes itself while a user who
 // deleted the entry on purpose does not get it back on every launch.
+//
+// Only an AppImage registers itself. A build run from a source tree used to rewrite the
+// entry to point at itself, so trying a development build quietly took the user's
+// launcher away from the AppImage they actually use; an installed build already has the
+// system-wide entry cmake --install puts in place.
 
 namespace
 {
@@ -53,9 +59,6 @@ namespace
 
 		QString	path = directory + QLatin1Char('/') + QLatin1String(IconName) + QStringLiteral(".png");
 
-		if (QFile::exists(path))
-			return true;
-
 		QImage	image(QString::fromLatin1(IconResource));
 
 		if (image.isNull())
@@ -63,7 +66,32 @@ namespace
 
 		// 256 is the largest size the hicolor directory above is declared for; the source
 		// logo is 500x500.
-		return image.scaled(256, 256, Qt::KeepAspectRatio, Qt::SmoothTransformation).save(path, "PNG");
+		QByteArray	png;
+		QBuffer		buffer(&png);
+
+		buffer.open(QIODevice::WriteOnly);
+
+		if (!image.scaled(256, 256, Qt::KeepAspectRatio, Qt::SmoothTransformation).save(&buffer, "PNG"))
+			return false;
+
+		// Rewritten whenever it differs from this release's logo, not only when missing:
+		// otherwise the first icon ever installed -- from an old release or a preview
+		// build -- stayed in the launcher and the dock for good.
+		QFile	current(path);
+
+		if (current.open(QIODevice::ReadOnly) && current.readAll() == png)
+			return true;
+
+		current.close();
+
+		QSaveFile	file(path);
+
+		if (!file.open(QIODevice::WriteOnly))
+			return false;
+
+		file.write(png);
+
+		return file.commit();
 	}
 
 	QString	readExecLine(const QString &path)
@@ -116,6 +144,9 @@ namespace
 
 void	registerShellIdentity()
 {
+	if (qEnvironmentVariableIsEmpty("APPIMAGE"))
+		return;
+
 	QString	applications = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
 		+ QStringLiteral("/applications");
 
@@ -124,6 +155,9 @@ void	registerShellIdentity()
 
 	QString	path = applications + QLatin1Char('/') + QLatin1String(EntryName);
 	QString	target = launcherPath();
+
+	// The icon is checked on every launch, so an update that changes the logo shows it.
+	installIcon();
 
 	// Already describes this copy, so leave the user's launcher alone.
 	if (QFile::exists(path))
@@ -134,8 +168,6 @@ void	registerShellIdentity()
 		if (current == target || current == QLatin1Char('"') + target + QLatin1Char('"'))
 			return;
 	}
-
-	installIcon();
 
 	if (!writeEntry(path, target))
 	{
