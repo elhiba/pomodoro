@@ -26,7 +26,22 @@ SoundPlayer::SoundPlayer(QObject *parent)
 
 	applyVolume();
 
-	connect(&_devices, &QMediaDevices::audioOutputsChanged, this, &SoundPlayer::followDefaultOutput);
+	// The list changing is only half the story. Plugging in a headset changes the list
+	// first and the system's default a moment later, and picking another output in the
+	// desktop's sound settings changes the default without touching the list at all.
+	// Either way the signal fired too early, or never, and the alarm stayed on the old
+	// output while the music moved. So the list changing is followed by a second look
+	// once the desktop has settled, and the alarm looks again every time it rings.
+	_settle.setSingleShot(true);
+	_settle.setInterval(SettleMs);
+
+	connect(&_settle, &QTimer::timeout, this, &SoundPlayer::followDefaultOutput);
+	connect(&_devices, &QMediaDevices::audioOutputsChanged, this, [this]()
+	{
+		followDefaultOutput();
+		_settle.start();
+	});
+
 	followDefaultOutput();
 }
 
@@ -34,11 +49,14 @@ void	SoundPlayer::followDefaultOutput()
 {
 	QAudioDevice	output = QMediaDevices::defaultAudioOutput();
 
-	if (_alarm.audioDevice().id() == output.id())
+	if (output.isNull())
 		return;
 
-	_alarm.setAudioDevice(output);
-	_click.setAudioDevice(output);
+	if (_alarm.audioDevice().id() != output.id())
+		_alarm.setAudioDevice(output);
+
+	if (_click.audioDevice().id() != output.id())
+		_click.setAudioDevice(output);
 }
 
 qreal	SoundPlayer::volume() const
@@ -64,6 +82,7 @@ void	SoundPlayer::playAlarm()
 	if (qFuzzyIsNull(_volume))
 		return;
 
+	followDefaultOutput();
 	_alarm.play();
 }
 
@@ -71,6 +90,8 @@ void	SoundPlayer::playClick()
 {
 	if (qFuzzyIsNull(_volume))
 		return;
+
+	followDefaultOutput();
 
 	// Restarting the sample keeps rapid clicks responsive instead of dropping them.
 	_click.stop();

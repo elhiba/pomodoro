@@ -4,6 +4,7 @@
 #include <QObject>
 #include <QMediaDevices>
 #include <QSoundEffect>
+#include <QTimer>
 
 #include <QtQml/qqmlregistration.h>
 
@@ -44,8 +45,13 @@ class SoundPlayer : public QObject
 		QSoundEffect	_alarm;
 		QSoundEffect	_click;
 
+		// How long after the device list changes the default is looked at again: long
+		// enough for the desktop to have switched over to a newly plugged-in headset.
+		static constexpr int	SettleMs = 1500;
+
 		// The cues follow the system's default output, like the music does.
 		QMediaDevices	_devices;
+		QTimer			_settle;
 
 		qreal	_volume = 0.7;
 
